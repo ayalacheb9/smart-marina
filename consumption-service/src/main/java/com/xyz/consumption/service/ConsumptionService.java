@@ -3,6 +3,7 @@ package com.xyz.consumption.service;
 import com.xyz.consumption.client.PedestalClient;
 import com.xyz.consumption.dto.ConsumptionRequest;
 import com.xyz.consumption.entity.Consumption;
+import com.xyz.consumption.event.MeasurementEventPublisher;
 import com.xyz.consumption.exception.ConsumptionNotFoundException;
 import com.xyz.consumption.exception.DuplicateMeasurementException;
 import com.xyz.consumption.exception.PedestalNotFoundException;
@@ -20,10 +21,14 @@ public class ConsumptionService {
 
     private final ConsumptionRepository repository;
     private final PedestalClient pedestalClient;
+    private final MeasurementEventPublisher eventPublisher;
 
-    public ConsumptionService(ConsumptionRepository repository, PedestalClient pedestalClient) {
+    public ConsumptionService(ConsumptionRepository repository,
+                              PedestalClient pedestalClient,
+                              MeasurementEventPublisher eventPublisher) {
         this.repository = repository;
         this.pedestalClient = pedestalClient;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -60,6 +65,9 @@ public class ConsumptionService {
         c.setUnit(r.resource().getUnit());
         c.setMeasuredAt(r.measuredAt());
         c.setReceivedAt(Instant.now());
-        return repository.save(c);
+
+        Consumption saved = repository.save(c);
+        eventPublisher.publish(saved);
+        return saved;
     }
 }
